@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { OAuth2Client } from "google-auth-library";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
 import { registerDocsTools } from "./index.js";
 
 const driveApiMock = {
