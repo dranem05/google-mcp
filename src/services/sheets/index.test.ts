@@ -11,10 +11,10 @@ vi.mock("googleapis", () => ({ google: { sheets: () => sheetsStub, drive: () => 
 const { registerSheetsTools } = await import("./index.js");
 
 type Handler = (params: unknown) => Promise<unknown>;
-const tools = new Map<string, { shape: z.ZodRawShape; handler: Handler }>();
+const tools = new Map<string, { inputSchema: z.ZodTypeAny; handler: Handler }>();
 const server = {
-  tool: (name: string, ...rest: unknown[]) =>
-    tools.set(name, { shape: rest[rest.length - 2] as z.ZodRawShape, handler: rest[rest.length - 1] as Handler }),
+  registerTool: (name: string, config: { inputSchema: z.ZodTypeAny }, handler: Handler) =>
+    tools.set(name, { inputSchema: config.inputSchema, handler }),
 };
 registerSheetsTools(server as never, { auth: {} } as never);
 
@@ -51,7 +51,7 @@ describe("sheets_add_sheet index", () => {
   });
 
   it("accepts only non-negative integers for index", () => {
-    const schema = z.object(tools.get("sheets_add_sheet")!.shape);
+    const schema = tools.get("sheets_add_sheet")!.inputSchema;
     const base = { spreadsheetId: "test-spreadsheet-id", title: "Tab" };
     expect(schema.safeParse({ ...base, index: 2 }).success).toBe(true);
     expect(schema.safeParse(base).success).toBe(true);
@@ -93,7 +93,7 @@ describe("sheets_format_cells wrapStrategy / verticalAlignment", () => {
   });
 
   it("restricts both to the Sheets API enum values", () => {
-    const schema = z.object(tools.get("sheets_format_cells")!.shape);
+    const schema = tools.get("sheets_format_cells")!.inputSchema;
     for (const v of ["OVERFLOW_CELL", "LEGACY_WRAP", "CLIP", "WRAP"]) {
       expect(schema.safeParse({ ...range, wrapStrategy: v }).success).toBe(true);
     }
