@@ -524,11 +524,35 @@ export function bestBodyText(
   return body.html ? htmlToText(body.html, maxLength) : "";
 }
 
+/**
+ * The Authentication-Results header Gmail itself added on receipt, or "" when there is none.
+ *
+ * A message can carry several of these: each receiving server prepends its own, and a sender
+ * can write a fake one into the message. Gmail's is identified by its authserv-id
+ * (`mx.google.com`) and, being prepended on receipt, sits above anything the sender supplied,
+ * so the first header with that id is the one Gmail wrote. Headers from other servers are
+ * never returned: a caller deciding whether to trust a sender must not be handed a claim the
+ * sender could have written. Mail that was never received over SMTP (sent items, drafts) has
+ * no such header.
+ */
+export function gmailAuthenticationResults(headers: gmail_v1.Schema$MessagePartHeader[] | undefined): string {
+  for (const h of headers ?? []) {
+    if (h.name?.toLowerCase() !== "authentication-results") continue;
+    const value = (h.value ?? "").trim();
+    // authserv-id is the first token, ended by ";" or whitespace (RFC 8601).
+    const authservId = /^([^;\s]+)/.exec(value)?.[1]?.toLowerCase();
+    if (authservId === "mx.google.com") return value;
+  }
+  return "";
+}
+
 export function formatMessage(msg: gmail_v1.Schema$Message): Record<string, unknown> {
   const headers = msg.payload?.headers;
   const body = extractBody(msg.payload);
   const attachments = extractAttachments(msg.payload);
   const rfc822MessageId = getHeader(headers, "message-id");
+  const replyTo = getHeader(headers, "reply-to");
+  const authenticationResults = gmailAuthenticationResults(headers);
   return {
     id: msg.id,
     threadId: msg.threadId,
@@ -543,7 +567,12 @@ export function formatMessage(msg: gmail_v1.Schema$Message): Record<string, unkn
     from: getHeader(headers, "from"),
     to: getHeader(headers, "to"),
     cc: getHeader(headers, "cc"),
+    // Where a reply would go when that differs from `from`. Omitted when the header is absent.
+    ...(replyTo ? { replyTo } : {}),
     date: getHeader(headers, "date"),
+    // Gmail's own SPF/DKIM/DMARC verdict for the message, verbatim. Omitted when Gmail
+    // recorded none, which is different from a failed check: absent means unknown.
+    ...(authenticationResults ? { authenticationResults } : {}),
     body: bestBodyText(body),
     ...(attachments.length > 0 ? { attachments } : {}),
   };

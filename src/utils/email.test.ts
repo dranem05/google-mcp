@@ -368,6 +368,74 @@ describe("formatMessage body capping", () => {
   });
 });
 
+describe("formatMessage authenticationResults and replyTo", () => {
+  const withHeaders = (headers: { name: string; value: string }[]) => ({
+    id: "m1",
+    payload: {
+      mimeType: "text/plain",
+      headers,
+      body: { data: Buffer.from("body").toString("base64url") },
+    },
+  });
+  const GMAIL = "mx.google.com; dkim=pass header.i=@example.org; spf=pass smtp.mailfrom=example.org; dmarc=pass header.from=example.org";
+
+  it("returns Gmail's Authentication-Results header verbatim", () => {
+    const msg = withHeaders([{ name: "Authentication-Results", value: GMAIL }]);
+    expect(formatMessage(msg).authenticationResults).toBe(GMAIL);
+  });
+
+  it("matches the header name and the authserv-id case-insensitively", () => {
+    const value = "MX.Google.Com; spf=fail smtp.mailfrom=example.org";
+    const msg = withHeaders([{ name: "authentication-results", value }]);
+    expect(formatMessage(msg).authenticationResults).toBe(value);
+  });
+
+  // Gmail prepends its header on receipt, so it sits above one the sender wrote into the message.
+  it("returns Gmail's header, not a forged one the sender placed below it", () => {
+    const forged = "mx.google.com; spf=pass smtp.mailfrom=trusted.example; dmarc=pass header.from=trusted.example";
+    const real = "mx.google.com; spf=fail smtp.mailfrom=attacker.example; dmarc=fail header.from=trusted.example";
+    const msg = withHeaders([
+      { name: "Authentication-Results", value: real },
+      { name: "Authentication-Results", value: forged },
+    ]);
+    expect(formatMessage(msg).authenticationResults).toBe(real);
+  });
+
+  it("skips headers written by other servers, even when they come first", () => {
+    const other = "relay.example.net; spf=pass smtp.mailfrom=example.org";
+    const msg = withHeaders([
+      { name: "Authentication-Results", value: other },
+      { name: "Authentication-Results", value: GMAIL },
+    ]);
+    expect(formatMessage(msg).authenticationResults).toBe(GMAIL);
+  });
+
+  it("omits the key when the only header is from another server", () => {
+    const formatted = formatMessage(
+      withHeaders([{ name: "Authentication-Results", value: "relay.example.net; spf=pass" }]),
+    );
+    expect("authenticationResults" in formatted).toBe(false);
+  });
+
+  it("does not accept an authserv-id that merely starts with Gmail's", () => {
+    const formatted = formatMessage(
+      withHeaders([{ name: "Authentication-Results", value: "mx.google.com.attacker.example; spf=pass" }]),
+    );
+    expect("authenticationResults" in formatted).toBe(false);
+  });
+
+  it("omits the key when the message has no such header", () => {
+    const formatted = formatMessage(withHeaders([{ name: "Subject", value: "sent item" }]));
+    expect("authenticationResults" in formatted).toBe(false);
+  });
+
+  it("returns Reply-To verbatim and omits it when absent", () => {
+    const msg = withHeaders([{ name: "Reply-To", value: "Someone <other@example.net>" }]);
+    expect(formatMessage(msg).replyTo).toBe("Someone <other@example.net>");
+    expect("replyTo" in formatMessage(withHeaders([{ name: "Subject", value: "x" }]))).toBe(false);
+  });
+});
+
 describe("formatMessage rfc822MessageId", () => {
   const withHeaders = (headers: { name: string; value: string }[]) => ({
     id: "m1",
