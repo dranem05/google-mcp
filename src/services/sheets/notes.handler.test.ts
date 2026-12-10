@@ -13,7 +13,9 @@ type Handler = (params: Record<string, unknown>) => Promise<{ content: Array<{ t
 
 function handler(name: string): Handler {
   const handlers = new Map<string, Handler>();
-  const server = { tool: (toolName: string, ...rest: unknown[]) => handlers.set(toolName, rest[rest.length - 1] as Handler) };
+  const server = {
+    registerTool: (toolName: string, _config: unknown, h: Handler) => handlers.set(toolName, h),
+  };
   registerSheetsTools(server as never, { auth: {} } as never);
   return handlers.get(name)!;
 }
