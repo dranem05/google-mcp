@@ -429,6 +429,28 @@ describe("formatMessage authenticationResults and replyTo", () => {
     expect("authenticationResults" in formatted).toBe(false);
   });
 
+  it("accepts an authserv-id followed by a version or a folded line", () => {
+    for (const value of ["mx.google.com 1; spf=pass", "mx.google.com;\r\n       spf=pass", "mx.google.com\r\n 1; dkim=pass"]) {
+      const msg = withHeaders([{ name: "Authentication-Results", value }]);
+      expect(formatMessage(msg).authenticationResults).toBe(value.trim());
+    }
+  });
+
+  it("does not match when a comment precedes the authserv-id", () => {
+    const formatted = formatMessage(
+      withHeaders([{ name: "Authentication-Results", value: "(relay) mx.google.com; spf=pass" }]),
+    );
+    expect("authenticationResults" in formatted).toBe(false);
+  });
+
+  it("returns every Reply-To value, in order", () => {
+    const msg = withHeaders([
+      { name: "Reply-To", value: "first@example.org" },
+      { name: "reply-to", value: "second@example.net" },
+    ]);
+    expect(formatMessage(msg).replyTo).toBe("first@example.org, second@example.net");
+  });
+
   it("returns Reply-To verbatim and omits it when absent", () => {
     const msg = withHeaders([{ name: "Reply-To", value: "Someone <other@example.net>" }]);
     expect(formatMessage(msg).replyTo).toBe("Someone <other@example.net>");

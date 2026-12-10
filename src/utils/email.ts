@@ -531,9 +531,14 @@ export function bestBodyText(
  * can write a fake one into the message. Gmail's is identified by its authserv-id
  * (`mx.google.com`) and, being prepended on receipt, sits above anything the sender supplied,
  * so the first header with that id is the one Gmail wrote. Headers from other servers are
- * never returned: a caller deciding whether to trust a sender must not be handed a claim the
- * sender could have written. Mail that was never received over SMTP (sent items, drafts) has
- * no such header.
+ * never returned: a caller deciding whether to trust a sender must not be handed another
+ * server's claim.
+ *
+ * The verdict is only as good as the path the message took. Gmail writes this header for mail
+ * it receives over SMTP. Sent items and drafts have none. Mail that entered the mailbox some
+ * other way (fetched from another account, imported or inserted through the API) was never
+ * checked by Gmail, so it either has none or carries whatever the sender wrote, and nothing in
+ * the headers tells those two apart.
  */
 export function gmailAuthenticationResults(headers: gmail_v1.Schema$MessagePartHeader[] | undefined): string {
   for (const h of headers ?? []) {
@@ -551,7 +556,12 @@ export function formatMessage(msg: gmail_v1.Schema$Message): Record<string, unkn
   const body = extractBody(msg.payload);
   const attachments = extractAttachments(msg.payload);
   const rfc822MessageId = getHeader(headers, "message-id");
-  const replyTo = getHeader(headers, "reply-to");
+  // Every Reply-To value, in order: a message can carry more than one and mail clients
+  // differ on which they honour, so a caller comparing it with `from` needs all of them.
+  const replyTo = (headers ?? [])
+    .filter((h) => h.name?.toLowerCase() === "reply-to" && h.value)
+    .map((h) => h.value)
+    .join(", ");
   const authenticationResults = gmailAuthenticationResults(headers);
   return {
     id: msg.id,

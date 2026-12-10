@@ -379,7 +379,7 @@ export function registerGmailTools(server: McpServer, ctx: ServiceContext): void
     "gmail_read_email",
     {
       description:
-        "Read the full content of an email. Returns headers, body and attachment metadata, plus `rfc822MessageId` — the RFC822 Message-ID header, returned verbatim with its angle brackets. Unlike the Gmail `id`, it is stable across mailboxes, so it is what `rfc822msgid:` searches and hand-built In-Reply-To threading need.",
+        "Read the full content of an email. Returns headers, body and attachment metadata, plus `rfc822MessageId` — the RFC822 Message-ID header, returned verbatim with its angle brackets. Unlike the Gmail `id`, it is stable across mailboxes, so it is what `rfc822msgid:` searches and hand-built In-Reply-To threading need. Also returns `authenticationResults` — Gmail's own Authentication-Results header (its SPF, DKIM and DMARC verdict), verbatim — and `replyTo`, every Reply-To value joined with a comma. Each is omitted when the message has none. A missing `authenticationResults` means unknown, not failed: Gmail writes it only for mail it received over SMTP, so sent items, drafts and mail imported or fetched from another account lack it, and for such mail a value, if present, was not written by Gmail and proves nothing. Only this tool returns these two fields; gmail_read_thread does not.",
       inputSchema: z.object({
         messageId: z.string().describe("ID of the email message to retrieve"),
       }),
