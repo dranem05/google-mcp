@@ -10,7 +10,7 @@ const { registerDocsTools } = await import("./index.js");
 type Handler = (params: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>;
 
 const handlers = new Map<string, Handler>();
-const server = { tool: (toolName: string, ...rest: unknown[]) => handlers.set(toolName, rest[rest.length - 1] as Handler) };
+const server = { registerTool: (toolName: string, ...rest: unknown[]) => handlers.set(toolName, rest[rest.length - 1] as Handler) };
 registerDocsTools(server as never, { auth: {} } as never);
 
 function handler(name: string): Handler {
