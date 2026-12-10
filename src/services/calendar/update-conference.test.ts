@@ -10,11 +10,15 @@ describe("calendar_update_event removeConference", () => {
   const setup = () => {
     const patch = vi.fn().mockResolvedValue({ data: { id: "evt1" } });
     vi.spyOn(google, "calendar").mockReturnValue({ events: { patch } } as never);
-    const tools = new Map<string, { shape: z.ZodRawShape; handler: Handler }>();
-    const server = { tool: (name: string, _d: string, shape: z.ZodRawShape, handler: Handler) => { tools.set(name, { shape, handler }); } };
+    const tools = new Map<string, { inputSchema: z.ZodObject<z.ZodRawShape>; handler: Handler }>();
+    const server = {
+      registerTool: (name: string, config: { inputSchema: z.ZodObject<z.ZodRawShape> }, handler: Handler) => {
+        tools.set(name, { inputSchema: config.inputSchema, handler });
+      },
+    };
     registerCalendarTools(server as never, { auth: {} as never });
     const t = tools.get("calendar_update_event")!;
-    const run = (args: Record<string, unknown>) => t.handler(z.object(t.shape).parse({ calendarId: "primary", eventId: "evt1", ...args }));
+    const run = (args: Record<string, unknown>) => t.handler(t.inputSchema.parse({ calendarId: "primary", eventId: "evt1", ...args }));
     return { patch, run };
   };
 
